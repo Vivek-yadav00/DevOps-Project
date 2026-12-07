@@ -58,7 +58,7 @@
   become: true
 
   tasks:
-    - name: Install Nagios4, CGI, NRPE plugin, and Apache2 utilities
+    - name: Install Nagios4, CGI, NRPE plugin, PHP, and Apache2 utilities
       ansible.builtin.apt:
         name:
           - nagios4
@@ -67,6 +67,7 @@
           - monitoring-plugins
           - apache2
           - apache2-utils
+          - libapache2-mod-php
         state: present
 
     - name: Enable required Apache modules for Nagios4 UI
@@ -95,7 +96,7 @@
           Alias /nagios4 /usr/share/nagios4/htdocs
 
           <DirectoryMatch (/usr/share/nagios4/htdocs|/usr/lib/cgi-bin/nagios4|/etc/nagios4/stylesheets)>
-              Options FollowSymLinks
+              Options FollowSymLinks ExecCGI
               DirectoryIndex index.php index.html
               AllowOverride AuthConfig
               AuthName "Nagios4 Monitoring"
@@ -142,10 +143,10 @@
       ansible.builtin.command: nagios4 -v /etc/nagios4/nagios.cfg
       changed_when: false
 
-    - name: Ensure nagios4 and apache2 services are started and enabled
+    - name: Ensure nagios4 and apache2 services are restarted and enabled
       ansible.builtin.service:
         name: "{{ item }}"
-        state: started
+        state: restarted
         enabled: true
       loop:
         - nagios4
