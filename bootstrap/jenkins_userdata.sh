@@ -13,7 +13,8 @@ fi
 export DEBIAN_FRONTEND=noninteractive
 rm -f /etc/apt/sources.list.d/jenkins.list
 apt-get update -y
-apt-get install -y curl wget gnupg2 software-properties-common lsb-release ca-certificates git unzip python3 python3-pip fontconfig openjdk-17-jre
+apt-get install -y curl wget gnupg2 software-properties-common lsb-release ca-certificates git unzip python3 python3-pip fontconfig openjdk-21-jre
+update-alternatives --set java /usr/lib/jvm/java-21-openjdk-amd64/bin/java || true
 
 # 2. Install Jenkins
 mkdir -p /etc/apt/keyrings /usr/share/keyrings
