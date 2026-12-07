@@ -1,0 +1,9 @@
+# Copy this file to terraform.tfvars and adjust as needed
+aws_region         = "us-east-1"
+project_name       = "cloudops-monitor"
+environment        = "dev"
+instance_type      = "t3.micro"
+app_instance_count = 2
+
+# IMPORTANT: Replace with your public IP/32 (e.g. "203.0.113.10/32") before production use
+allowed_ssh_cidr   = "0.0.0.0/0"

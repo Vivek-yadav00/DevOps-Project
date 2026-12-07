@@ -1,0 +1,48 @@
+---
+- name: Install Nginx and configure Reverse Proxy / Load Balancer
+  hosts: proxy
+  become: true
+
+  tasks:
+    - name: Install Nginx
+      ansible.builtin.apt:
+        name: nginx
+        state: present
+
+    - name: Remove default Nginx site symlink
+      ansible.builtin.file:
+        path: /etc/nginx/sites-enabled/default
+        state: absent
+      notify: Reload Nginx
+
+    - name: Deploy load balancer Nginx config
+      ansible.builtin.template:
+        src: ../templates/nginx_lb.conf.j2
+        dest: /etc/nginx/sites-available/cloudops_lb.conf
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Reload Nginx
+
+    - name: Enable cloudops_lb Nginx site
+      ansible.builtin.file:
+        src: /etc/nginx/sites-available/cloudops_lb.conf
+        dest: /etc/nginx/sites-enabled/cloudops_lb.conf
+        state: link
+      notify: Reload Nginx
+
+    - name: Validate Nginx configuration syntax
+      ansible.builtin.command: nginx -t
+      changed_when: false
+
+    - name: Ensure Nginx is started and enabled
+      ansible.builtin.service:
+        name: nginx
+        state: started
+        enabled: true
+
+  handlers:
+    - name: Reload Nginx
+      ansible.builtin.service:
+        name: nginx
+        state: reloaded

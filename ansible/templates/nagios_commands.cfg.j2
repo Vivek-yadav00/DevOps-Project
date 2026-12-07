@@ -1,0 +1,21 @@
+define command {
+    command_name    check_nrpe_custom
+    command_line    /usr/lib/nagios/plugins/check_nrpe -H $HOSTADDRESS$ -c $ARG1$
+}
+
+define command {
+    command_name    check_http_url
+    command_line    /usr/lib/nagios/plugins/check_http -H $HOSTADDRESS$ -u $ARG1$
+}
+
+{% if alert_webhook_url | length > 0 %}
+define command {
+    command_name    notify-host-webhook
+    command_line    /usr/bin/curl -s -X POST -H 'Content-type: application/json' --data '{"text":"[NAGIOS HOST ALERT] $HOSTNAME$ is $HOSTSTATE$: $HOSTOUTPUT$"}' {{ alert_webhook_url }}
+}
+
+define command {
+    command_name    notify-service-webhook
+    command_line    /usr/bin/curl -s -X POST -H 'Content-type: application/json' --data '{"text":"[NAGIOS SERVICE ALERT] $HOSTNAME$ / $SERVICEDESC$ is $SERVICESTATE$: $SERVICEOUTPUT$"}' {{ alert_webhook_url }}
+}
+{% endif %}

@@ -1,0 +1,55 @@
+---
+- name: Install Apache2 and deploy web application on backend app servers
+  hosts: app
+  become: true
+
+  tasks:
+    - name: Install Apache2 web server
+      ansible.builtin.apt:
+        name: apache2
+        state: present
+
+    - name: Ensure Apache2 document root exists
+      ansible.builtin.file:
+        path: /var/www/html
+        state: directory
+        owner: www-data
+        group: www-data
+        mode: "0755"
+
+    - name: Deploy dynamic index.html showing backend host identity
+      ansible.builtin.template:
+        src: ../templates/app_index.html.j2
+        dest: /var/www/html/index.html
+        owner: www-data
+        group: www-data
+        mode: "0644"
+
+    - name: Deploy /health.json endpoint
+      ansible.builtin.copy:
+        src: ../../app/health.json
+        dest: /var/www/html/health.json
+        owner: www-data
+        group: www-data
+        mode: "0644"
+
+    - name: Deploy Apache virtual host configuration
+      ansible.builtin.template:
+        src: ../templates/apache_vhost.conf.j2
+        dest: /etc/apache2/sites-available/000-default.conf
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Restart Apache2
+
+    - name: Ensure Apache2 is started and enabled
+      ansible.builtin.service:
+        name: apache2
+        state: started
+        enabled: true
+
+  handlers:
+    - name: Restart Apache2
+      ansible.builtin.service:
+        name: apache2
+        state: restarted

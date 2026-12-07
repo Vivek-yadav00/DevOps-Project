@@ -1,0 +1,163 @@
+---
+- name: Install and configure NRPE monitoring agent on managed nodes
+  hosts: managed
+  become: true
+
+  tasks:
+    - name: Install nagios-nrpe-server and monitoring plugins
+      ansible.builtin.apt:
+        name:
+          - nagios-nrpe-server
+          - monitoring-plugins-basic
+          - monitoring-plugins-standard
+        state: present
+
+    - name: Install lightweight check_mem script for NRPE
+      ansible.builtin.copy:
+        dest: /usr/local/bin/check_mem.sh
+        mode: "0755"
+        content: |
+          #!/usr/bin/env bash
+          WARN=${1:-80}
+          CRIT=${2:-90}
+          USED_PCT=$(free | awk '/Mem:/ {printf("%.0f", $3/$2 * 100)}')
+          if [ "$USED_PCT" -ge "$CRIT" ]; then
+            echo "CRITICAL - Memory usage is ${USED_PCT}% | mem=${USED_PCT}%;${WARN};${CRIT};0;100"
+            exit 2
+          elif [ "$USED_PCT" -ge "$WARN" ]; then
+            echo "WARNING - Memory usage is ${USED_PCT}% | mem=${USED_PCT}%;${WARN};${CRIT};0;100"
+            exit 1
+          else
+            echo "OK - Memory usage is ${USED_PCT}% | mem=${USED_PCT}%;${WARN};${CRIT};0;100"
+            exit 0
+          fi
+
+    - name: Deploy NRPE configuration
+      ansible.builtin.template:
+        src: ../templates/nrpe.cfg.j2
+        dest: /etc/nagios/nrpe.cfg
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Restart NRPE
+
+    - name: Ensure nagios-nrpe-server is started and enabled
+      ansible.builtin.service:
+        name: nagios-nrpe-server
+        state: started
+        enabled: true
+
+  handlers:
+    - name: Restart NRPE
+      ansible.builtin.service:
+        name: nagios-nrpe-server
+        state: restarted
+
+- name: Install and configure Nagios4 Core Server on nagios-server
+  hosts: nagios
+  become: true
+
+  tasks:
+    - name: Install Nagios4, CGI, NRPE plugin, and Apache2 utilities
+      ansible.builtin.apt:
+        name:
+          - nagios4
+          - nagios4-cgi
+          - nagios-nrpe-plugin
+          - monitoring-plugins
+          - apache2
+          - apache2-utils
+        state: present
+
+    - name: Enable required Apache modules for Nagios4 UI
+      ansible.builtin.command: "a2enmod {{ item }}"
+      loop:
+        - cgi
+        - rewrite
+        - auth_basic
+        - authn_file
+        - authz_user
+      changed_when: false
+
+    - name: Create Nagios web UI admin user
+      ansible.builtin.command: >
+        htpasswd -bc /etc/nagios4/htpasswd.users {{ nagios_admin_user }} {{ nagios_admin_password }}
+      no_log: true
+
+    - name: Configure Apache Basic Auth for /nagios4 web dashboard
+      ansible.builtin.copy:
+        dest: /etc/apache2/conf-available/nagios4-cgi.conf
+        mode: "0644"
+        content: |
+          ScriptAlias /cgi-bin/nagios4 /usr/lib/cgi-bin/nagios4
+          ScriptAlias /nagios4/cgi-bin /usr/lib/cgi-bin/nagios4
+          Alias /nagios4/stylesheets /etc/nagios4/stylesheets
+          Alias /nagios4 /usr/share/nagios4/htdocs
+
+          <DirectoryMatch (/usr/share/nagios4/htdocs|/usr/lib/cgi-bin/nagios4|/etc/nagios4/stylesheets)>
+              Options FollowSymLinks
+              DirectoryIndex index.php index.html
+              AllowOverride AuthConfig
+              AuthName "Nagios4 Monitoring"
+              AuthType Basic
+              AuthUserFile /etc/nagios4/htpasswd.users
+              Require valid-user
+          </DirectoryMatch>
+      notify: Restart Apache2
+
+    - name: Enable nagios4-cgi Apache config
+      ansible.builtin.command: a2enconf nagios4-cgi
+      changed_when: false
+      notify: Restart Apache2
+
+    - name: Ensure Nagios CGI authentication is enabled and authorized for admin
+      ansible.builtin.lineinfile:
+        path: /etc/nagios4/cgi.cfg
+        regexp: "^{{ item.key }}="
+        line: "{{ item.key }}={{ item.val }}"
+      loop:
+        - { key: "use_authentication", val: "1" }
+        - { key: "authorized_for_system_information", val: "{{ nagios_admin_user }}" }
+        - { key: "authorized_for_configuration_information", val: "{{ nagios_admin_user }}" }
+        - { key: "authorized_for_system_commands", val: "{{ nagios_admin_user }}" }
+        - { key: "authorized_for_all_services", val: "{{ nagios_admin_user }}" }
+        - { key: "authorized_for_all_hosts", val: "{{ nagios_admin_user }}" }
+      notify: Restart Nagios4
+
+    - name: Copy custom Nagios command definitions
+      ansible.builtin.template:
+        src: ../templates/nagios_commands.cfg.j2
+        dest: /etc/nagios4/conf.d/cloudops_commands.cfg
+        mode: "0644"
+      notify: Restart Nagios4
+
+    - name: Render Nagios host and service definitions for all managed nodes
+      ansible.builtin.template:
+        src: ../templates/nagios_hosts.cfg.j2
+        dest: /etc/nagios4/conf.d/cloudops_nodes.cfg
+        mode: "0644"
+      notify: Restart Nagios4
+
+    - name: Validate Nagios4 configuration before restart
+      ansible.builtin.command: nagios4 -v /etc/nagios4/nagios.cfg
+      changed_when: false
+
+    - name: Ensure nagios4 and apache2 services are started and enabled
+      ansible.builtin.service:
+        name: "{{ item }}"
+        state: started
+        enabled: true
+      loop:
+        - nagios4
+        - apache2
+
+  handlers:
+    - name: Restart Apache2
+      ansible.builtin.service:
+        name: apache2
+        state: restarted
+
+    - name: Restart Nagios4
+      ansible.builtin.service:
+        name: nagios4
+        state: restarted

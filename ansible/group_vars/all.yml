@@ -1,0 +1,7 @@
+---
+app_env: production
+nagios_admin_user: nagiosadmin
+nagios_admin_password: "NagiosAdmin@123"
+# Optional: set an alert webhook URL (Slack/Discord) or email in Nagios
+alert_webhook_url: ""
+alert_email: "admin@example.com"

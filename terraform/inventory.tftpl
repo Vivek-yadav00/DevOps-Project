@@ -1,0 +1,20 @@
+[nagios]
+nagios-server ansible_host=${nagios_public_ip} private_ip=${nagios_private_ip}
+
+[proxy]
+web-proxy ansible_host=${proxy_public_ip} private_ip=${proxy_private_ip}
+
+[app]
+%{ for idx, srv in app_servers ~}
+app-server-${idx + 1} ansible_host=${srv.public_ip} private_ip=${srv.private_ip}
+%{ endfor ~}
+
+[managed:children]
+proxy
+app
+
+[all:vars]
+ansible_user=ubuntu
+ansible_ssh_private_key_file=${ssh_key_path}
+ansible_python_interpreter=/usr/bin/python3
+nagios_server_private_ip=${nagios_private_ip}

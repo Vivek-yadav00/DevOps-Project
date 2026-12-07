@@ -1,0 +1,18 @@
+log_facility=daemon
+pid_file=/run/nagios/nrpe.pid
+server_port=5666
+nrpe_user=nagios
+nrpe_group=nagios
+allowed_hosts=127.0.0.1,::1,{{ nagios_server_private_ip }}
+dont_blame_nrpe=0
+allow_bash_command_substitution=0
+debug=0
+command_timeout=60
+connection_timeout=300
+
+# Monitored system commands
+command[check_load]=/usr/lib/nagios/plugins/check_load -r -w 2.0,1.5,1.0 -c 4.0,3.0,2.0
+command[check_disk_root]=/usr/lib/nagios/plugins/check_disk -w 20% -c 10% -p /
+command[check_mem]=/usr/local/bin/check_mem.sh 80 90
+command[check_total_procs]=/usr/lib/nagios/plugins/check_procs -w 250 -c 400
+command[check_http_local]=/usr/lib/nagios/plugins/check_http -H localhost -p 80

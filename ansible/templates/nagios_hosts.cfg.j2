@@ -1,0 +1,93 @@
+define hostgroup {
+    hostgroup_name  cloudops-managed
+    alias           CloudOps Managed EC2 Instances
+}
+
+define contact {
+    contact_name                    cloudops-admin
+    alias                           CloudOps Admin
+    service_notification_period     24x7
+    host_notification_period        24x7
+    service_notification_options    w,u,c,r
+    host_notification_options       d,u,r
+{% if alert_webhook_url | length > 0 %}
+    service_notification_commands   notify-service-webhook
+    host_notification_commands      notify-host-webhook
+{% else %}
+    service_notification_commands   notify-service-by-email
+    host_notification_commands      notify-host-by-email
+{% endif %}
+    email                           {{ alert_email }}
+}
+
+{% for host in groups['managed'] %}
+define host {
+    use                     linux-server
+    host_name               {{ host }}
+    alias                   {{ host }}
+    address                 {{ hostvars[host]['private_ip'] }}
+    hostgroups              cloudops-managed
+    contacts                cloudops-admin
+    check_interval          1
+    retry_interval          1
+    max_check_attempts      2
+}
+
+define service {
+    use                     generic-service
+    host_name               {{ host }}
+    service_description     SSH Availability
+    check_command           check_ssh
+    check_interval          1
+}
+
+define service {
+    use                     generic-service
+    host_name               {{ host }}
+    service_description     CPU Load
+    check_command           check_nrpe_custom!check_load
+    check_interval          1
+}
+
+define service {
+    use                     generic-service
+    host_name               {{ host }}
+    service_description     Disk Usage (/)
+    check_command           check_nrpe_custom!check_disk_root
+    check_interval          2
+}
+
+define service {
+    use                     generic-service
+    host_name               {{ host }}
+    service_description     Memory Usage
+    check_command           check_nrpe_custom!check_mem
+    check_interval          1
+}
+{% endfor %}
+
+{% for host in groups['proxy'] %}
+define service {
+    use                     generic-service
+    host_name               {{ host }}
+    service_description     Nginx Reverse Proxy HTTP
+    check_command           check_http_url!/nginx-health
+    check_interval          1
+    retry_interval          1
+    max_check_attempts      2
+    contacts                cloudops-admin
+}
+{% endfor %}
+
+{% for host in groups['app'] %}
+define service {
+    use                     generic-service
+    host_name               {{ host }}
+    service_description     Apache Backend HTTP
+    check_command           check_http_url!/health.json
+    check_interval          1
+    retry_interval          1
+    max_check_attempts      2
+    contacts                cloudops-admin
+}
+{% endfor %}

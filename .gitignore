@@ -1,0 +1,28 @@
+# Terraform state and sensitive files
+terraform/.terraform/
+terraform/*.tfstate
+terraform/*.tfstate.*
+terraform/.terraform.lock.hcl
+terraform/terraform.tfvars
+bootstrap/.terraform/
+bootstrap/*.tfstate
+bootstrap/*.tfstate.*
+bootstrap/.terraform.lock.hcl
+bootstrap/terraform.tfvars
+*.pem
+*.key
+
+# Generated inventory and secrets
+ansible/inventory.ini
+ansible/*.retry
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+.vscode/

@@ -1,0 +1,12 @@
+---
+- name: "Stage 1: Bootstrap all EC2 instances"
+  import_playbook: playbooks/01_bootstrap.yml
+
+- name: "Stage 2: Configure Apache & deploy Web App on app servers"
+  import_playbook: playbooks/02_app_servers.yml
+
+- name: "Stage 3: Configure Nginx Reverse Proxy / Load Balancer"
+  import_playbook: playbooks/03_web_proxy.yml
+
+- name: "Stage 4: Setup Nagios4 Monitoring & NRPE Agents"
+  import_playbook: playbooks/04_nagios_setup.yml
