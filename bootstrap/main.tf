@@ -106,9 +106,19 @@ resource "aws_internet_gateway" "jenkins_igw" {
   }
 }
 
+data "aws_ec2_instance_type_offerings" "supported_az" {
+  filter {
+    name   = "instance-type"
+    values = [var.jenkins_instance_type]
+  }
+
+  location_type = "availability-zone"
+}
+
 resource "aws_subnet" "jenkins_public" {
   vpc_id                  = aws_vpc.jenkins_vpc.id
   cidr_block              = "10.10.1.0/24"
+  availability_zone       = sort(data.aws_ec2_instance_type_offerings.supported_az.locations)[0]
   map_public_ip_on_launch = true
 
   tags = {

@@ -29,9 +29,9 @@ variable "public_subnet_cidr" {
 }
 
 variable "instance_type" {
-  description = "EC2 instance type for all nodes (Free Tier: t2.micro or t3.micro)"
+  description = "EC2 instance type for all nodes (Free Tier: t2.micro uses 1 vCPU; t3.micro uses 2 vCPUs)"
   type        = string
-  default     = "t3.micro"
+  default     = "t2.micro"
 }
 
 variable "app_instance_count" {

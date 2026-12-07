@@ -81,9 +81,19 @@ resource "aws_internet_gateway" "igw" {
   }
 }
 
+data "aws_ec2_instance_type_offerings" "supported_az" {
+  filter {
+    name   = "instance-type"
+    values = [var.instance_type]
+  }
+
+  location_type = "availability-zone"
+}
+
 resource "aws_subnet" "public" {
   vpc_id                  = aws_vpc.main.id
   cidr_block              = var.public_subnet_cidr
+  availability_zone       = sort(data.aws_ec2_instance_type_offerings.supported_az.locations)[0]
   map_public_ip_on_launch = true
 
   tags = {

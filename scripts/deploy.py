@@ -13,6 +13,7 @@ import json
 import os
 import shutil
 import socket
+import stat
 import subprocess
 import sys
 import time
@@ -75,6 +76,15 @@ def bootstrap_jenkins() -> None:
         sys.exit(1)
 
     check_aws_credentials()
+    # Clear Windows read-only ACL/attribute if a previous .pem key exists so Terraform can write it
+    for pem in (BOOTSTRAP_DIR / "keys").glob("*.pem"):
+        if os.name == "nt" and os.environ.get("USERNAME"):
+            subprocess.run(
+                ["icacls", str(pem), "/grant:r", f"{os.environ['USERNAME']}:F"],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+        os.chmod(pem, stat.S_IWRITE | stat.S_IREAD)
     run(["terraform", "init"], cwd=BOOTSTRAP_DIR)
     run(["terraform", "apply", "-auto-approve"], cwd=BOOTSTRAP_DIR)
 
