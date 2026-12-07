@@ -11,20 +11,21 @@ if [ ! -f /swapfile ]; then
 fi
 
 export DEBIAN_FRONTEND=noninteractive
+rm -f /etc/apt/sources.list.d/jenkins.list
 apt-get update -y
 apt-get install -y curl wget gnupg2 software-properties-common lsb-release ca-certificates git unzip python3 python3-pip fontconfig openjdk-17-jre
 
 # 2. Install Jenkins
-mkdir -p /etc/apt/keyrings
-wget -O /etc/apt/keyrings/jenkins-keyring.asc https://pkg.jenkins.io/debian-stable/jenkins.io-2023.key
-echo "deb [signed-by=/etc/apt/keyrings/jenkins-keyring.asc] https://pkg.jenkins.io/debian-stable binary/" > /etc/apt/sources.list.d/jenkins.list
+mkdir -p /etc/apt/keyrings /usr/share/keyrings
+wget -O /usr/share/keyrings/jenkins-keyring.asc https://pkg.jenkins.io/debian-stable/jenkins.io-2026.key
+echo "deb [signed-by=/usr/share/keyrings/jenkins-keyring.asc] https://pkg.jenkins.io/debian-stable binary/" > /etc/apt/sources.list.d/jenkins.list
 apt-get update -y
 apt-get install -y jenkins
 systemctl enable jenkins
 systemctl start jenkins
 
 # 3. Install Terraform
-wget -O- https://apt.releases.hashicorp.com/gpg | gpg --dearmor -o /usr/share/keyrings/hashicorp-archive-keyring.gpg
+wget -O- https://apt.releases.hashicorp.com/gpg | gpg --yes --dearmor -o /usr/share/keyrings/hashicorp-archive-keyring.gpg
 echo "deb [signed-by=/usr/share/keyrings/hashicorp-archive-keyring.gpg] https://apt.releases.hashicorp.com $(lsb_release -cs) main" > /etc/apt/sources.list.d/hashicorp.list
 apt-get update -y
 apt-get install -y terraform
@@ -35,8 +36,8 @@ apt-get install -y ansible
 
 # 5. Install AWS CLI v2
 curl -fsSL "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o "/tmp/awscliv2.zip"
-unzip -q /tmp/awscliv2.zip -d /tmp
-/tmp/aws/install
+unzip -qo /tmp/awscliv2.zip -d /tmp
+/tmp/aws/install --update
 rm -rf /tmp/aws /tmp/awscliv2.zip
 
 # Allow jenkins user to read SSH keys cleanly
