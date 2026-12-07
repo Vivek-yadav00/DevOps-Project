@@ -165,12 +165,28 @@ python scripts/destroy.py --all
 cd "c:\Users\hp\OneDrive\Desktop\Dev-Ops Project"
 aws ec2 describe-instances --region us-east-1 --query "Reservations[].Instances[].{Name:Tags[?Key=='Name']|[0].Value,ID:InstanceId,State:State.Name,IP:PublicIpAddress}" --output table
 ```
-- **If all 5 instances show `running`:** Open their IPs directly in your browser (`http://<JENKINS_IP>:8080`, `http://<PROXY_IP>`, `http://<NAGIOS_IP>/nagios4`)—everything is already live!
+- **If all 4 instances show `running`:** Closing your browser or shutting down your laptop does **not** stop AWS instances—just open their IPs directly in your browser:
+  - Jenkins: `http://<cloudops-jenkins-controller-IP>:8080`
+  - Web App: `http://<cloudops-monitor-web-proxy-IP>`
+  - Nagios4: `http://<cloudops-monitor-nagios-server-IP>/nagios4` (`nagiosadmin` / `NagiosAdmin@123`)
+- **Pause Mode between days (saves Jenkins plugins & `cloudops-pipeline` without billing compute):**
+  1. In Jenkins, run **Build with Parameters** -> `ACTION = destroy` (deletes the 3 app/proxy/Nagios instances).
+  2. **Stop** (do not terminate) the Jenkins EC2 instance:
+     ```powershell
+     aws ec2 stop-instances --region us-east-1 --instance-ids <JENKINS_INSTANCE_ID>
+     ```
+  3. Next time you turn on your laptop, start Jenkins again and check its new IP:
+     ```powershell
+     aws ec2 start-instances --region us-east-1 --instance-ids <JENKINS_INSTANCE_ID>
+     aws ec2 describe-instances --region us-east-1 --query "Reservations[].Instances[].{Name:Tags[?Key=='Name']|[0].Value,ID:InstanceId,State:State.Name,IP:PublicIpAddress}" --output table
+     ```
+     Then open `http://<NEW_JENKINS_IP>:8080` and click **Build with Parameters** -> `ACTION = apply`.
 - **If old/leftover instances are `running` or `stopped` and you want a fresh start:**
   1. Preferred clean stop (if Terraform state exists): run `ACTION = destroy` in Jenkins, then `python scripts/destroy.py --all` in PowerShell.
-  2. Force-terminate leftover instances via AWS CLI (replace IDs from the table above):
+  2. Force-terminate leftover instances via AWS CLI and wait until terminated (replace IDs from the table above):
      ```powershell
-     aws ec2 terminate-instances --region us-east-1 --instance-ids <ID1> <ID2> <ID3> <ID4> <ID5>
+     aws ec2 terminate-instances --region us-east-1 --instance-ids <ID1> <ID2> <ID3> <ID4>
+     aws ec2 wait instance-terminated --region us-east-1 --instance-ids <ID1> <ID2> <ID3> <ID4>
      ```
   3. Clean any leftover key pairs / IAM role if Terraform state was lost:
      ```powershell
