@@ -52,7 +52,7 @@ define service {
 define service {
     use                     generic-service
     host_name               {{ host }}
-    service_description     Disk Usage (/)
+    service_description     Root Disk Usage
     check_command           check_nrpe_custom!check_disk_root
     check_interval          2
 }

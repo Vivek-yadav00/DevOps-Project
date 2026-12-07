@@ -52,10 +52,11 @@ def main() -> None:
 
     print(f"    Distinct backends reached: {sorted(set(seen_hosts))}")
 
-    print(f"\n>>> Checking Nagios4 Dashboard: {nagios_url}")
+    nagios_check_url = f"{nagios_url.rstrip('/')}/"
+    print(f"\n>>> Checking Nagios4 Dashboard: {nagios_check_url}")
     token = base64.b64encode(b"nagiosadmin:NagiosAdmin@123").decode("ascii")
     try:
-        n_status, _ = fetch(nagios_url, auth_header=f"Basic {token}")
+        n_status, _ = fetch(nagios_check_url, auth_header=f"Basic {token}")
         print(f"    Nagios4 Dashboard HTTP {n_status} (OK)")
     except urllib.error.HTTPError as err:
         print(f"    [WARN] Nagios4 returned HTTP {err.code}", file=sys.stderr)
