@@ -11,9 +11,9 @@ variable "project_name" {
 }
 
 variable "jenkins_instance_type" {
-  description = "EC2 instance type for Jenkins server (t2.micro uses 1 vCPU so all 5 nodes fit within an 8-vCPU limit)"
+  description = "EC2 instance type for Jenkins server (t3.small is Free-Tier eligible with 2GB RAM and 2 vCPUs)"
   type        = string
-  default     = "t2.micro"
+  default     = "t3.small"
 }
 
 variable "allowed_cidr" {

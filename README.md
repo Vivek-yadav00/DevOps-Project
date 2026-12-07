@@ -209,7 +209,7 @@ Remove-Item -Force ".\bootstrap\keys\cloudops-jenkins.pem" -ErrorAction Silently
 terraform -chdir=bootstrap destroy -auto-approve
 ```
 
-- **AWS `VcpuLimitExceeded` (8 vCPU limit on new accounts):** Each `t3.micro` uses **2 vCPUs**, so 4 running `t3.micro` instances (`web-proxy`, `nagios-server`, `app-server-1`, `app-server-2`) already consume `8 vCPUs`. Default is set to **`t2.micro`** (`1 vCPU` each = **5 vCPUs total** across all 5 servers).
+- **AWS `VcpuLimitExceeded` & Free Tier Eligibility:** Newer AWS Free Plan accounts enforce an **8-vCPU quota** and allow Free-Tier-eligible 2-vCPU types like `t3.micro` and `t3.small` (not `t2.micro`). By default this project launches **4 EC2 instances total (`8 vCPUs`)**: `jenkins-controller` (`t3.small`, 2 vCPUs), `nagios-server` (`t3.micro`, 2 vCPUs), `web-proxy` (`t3.micro`, 2 vCPUs), and `app-server-1` (`t3.micro`, 2 vCPUs).
 - **`Access is denied` on `cloudops-jenkins.pem`:** Setting the `.pem` file to Read-Only with `icacls` blocks Terraform from overwriting it on a re-run; `scripts/deploy.py` now clears this automatically, or you can remove the old `.pem` manually with the commands above.
 
 

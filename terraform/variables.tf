@@ -29,15 +29,15 @@ variable "public_subnet_cidr" {
 }
 
 variable "instance_type" {
-  description = "EC2 instance type for all nodes (Free Tier: t2.micro uses 1 vCPU; t3.micro uses 2 vCPUs)"
+  description = "EC2 instance type for all nodes (Free Tier eligible: t3.micro = 2 vCPUs)"
   type        = string
-  default     = "t2.micro"
+  default     = "t3.micro"
 }
 
 variable "app_instance_count" {
-  description = "Number of backend Apache application servers"
+  description = "Number of backend Apache application servers (1 keeps total stack at 4 instances / 8 vCPUs with Jenkins)"
   type        = number
-  default     = 2
+  default     = 1
 }
 
 variable "allowed_ssh_cidr" {
