@@ -153,3 +153,19 @@ ssh -i ".\bootstrap\keys\cloudops-jenkins.pem" ubuntu@<JENKINS_PUBLIC_IP> "cd /v
 python scripts/destroy.py --all
 ```
 
+### 7. Troubleshooting & AWS Quota Notes
+```powershell
+# Check all EC2 instances, states, and public IPs in us-east-1
+aws ec2 describe-instances --region us-east-1 --query "Reservations[].Instances[].{Name:Tags[?Key=='Name']|[0].Value,ID:InstanceId,State:State.Name,IP:PublicIpAddress}" --output table
+
+# Clean up read-only .pem key before re-running bootstrap Terraform
+Remove-Item -Force .\bootstrap\keys\cloudops-jenkins.pem -ErrorAction SilentlyContinue
+
+# Clean up a partial or standalone Jenkins bootstrap
+terraform -chdir=bootstrap destroy -auto-approve
+```
+
+- **AWS `VcpuLimitExceeded` (8 vCPU limit on new accounts):** Each `t3.micro` uses **2 vCPUs**, so 4 running `t3.micro` instances (`web-proxy`, `nagios-server`, `app-server-1`, `app-server-2`) already consume `8 vCPUs`. To run all 5 servers (including Jenkins) simultaneously under an 8-vCPU quota, set `instance_type = "t2.micro"` and `jenkins_instance_type = "t2.micro"` (`1 vCPU` each = **5 vCPUs total**).
+- **`Access is denied` on `cloudops-jenkins.pem`:** Setting the `.pem` file to Read-Only with `icacls` blocks Terraform from overwriting it on a re-run; delete the old `.pem` file first (command above).
+
+
