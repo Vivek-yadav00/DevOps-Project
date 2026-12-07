@@ -146,7 +146,10 @@ ssh -i ".\bootstrap\keys\cloudops-jenkins.pem" ubuntu@<JENKINS_PUBLIC_IP> "cd /v
 ssh -i ".\bootstrap\keys\cloudops-jenkins.pem" ubuntu@<JENKINS_PUBLIC_IP> "cd /var/lib/jenkins/workspace/cloudops-pipeline/ansible && sudo ANSIBLE_CONFIG=./ansible.cfg ansible app-server-1 -i inventory.ini -b -m service -a 'name=apache2 state=started'"
 ```
 
-### 6. Teardown (Destroy All AWS Resources)
+### 6. AWS CLI command in PowerShell to check the state of all your EC2 instances
+aws ec2 describe-instances --region us-east-1 --query "Reservations[].Instances[].{Name:Tags[?Key=='Name']|[0].Value,ID:InstanceId,State:State.Name,IP:PublicIpAddress}" --output table
+
+### 7. Teardown (Destroy All AWS Resources)
 1. In Jenkins (`http://<JENKINS_PUBLIC_IP>:8080`), run **Build with Parameters** -> `ACTION = destroy`.
 2. In PowerShell, remove the Jenkins controller server as well:
 ```powershell
