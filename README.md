@@ -158,19 +158,59 @@ aws ec2 describe-instances --region us-east-1 --query "Reservations[].Instances[
 python scripts/destroy.py --all
 ```
 
-### 7. Troubleshooting & AWS Quota Notes
+### 8. Daily Laptop Startup & Stop Workflow (Every Time You Turn On Your Laptop)
+
+#### A. First Check If Anything Is Already Running in AWS
+```powershell
+cd "c:\Users\hp\OneDrive\Desktop\Dev-Ops Project"
+aws ec2 describe-instances --region us-east-1 --query "Reservations[].Instances[].{Name:Tags[?Key=='Name']|[0].Value,ID:InstanceId,State:State.Name,IP:PublicIpAddress}" --output table
+```
+- **If all 5 instances show `running`:** Open their IPs directly in your browser (`http://<JENKINS_IP>:8080`, `http://<PROXY_IP>`, `http://<NAGIOS_IP>/nagios4`)—everything is already live!
+- **If old/leftover instances are `running` or `stopped` and you want a fresh start:**
+  1. Preferred clean stop (if Terraform state exists): run `ACTION = destroy` in Jenkins, then `python scripts/destroy.py --all` in PowerShell.
+  2. Force-terminate leftover instances via AWS CLI (replace IDs from the table above):
+     ```powershell
+     aws ec2 terminate-instances --region us-east-1 --instance-ids <ID1> <ID2> <ID3> <ID4> <ID5>
+     ```
+  3. Clean any leftover key pairs / IAM role if Terraform state was lost:
+     ```powershell
+     aws ec2 delete-key-pair --region us-east-1 --key-name cloudops-jenkins-key
+     aws ec2 delete-key-pair --region us-east-1 --key-name cloudops-monitor-key
+     aws iam remove-role-from-instance-profile --instance-profile-name cloudops-jenkins-profile --role-name cloudops-jenkins-ec2-role
+     aws iam delete-instance-profile --instance-profile-name cloudops-jenkins-profile
+     aws iam detach-role-policy --role-name cloudops-jenkins-ec2-role --policy-arn arn:aws:iam::aws:policy/AmazonEC2FullAccess
+     aws iam delete-role --role-name cloudops-jenkins-ec2-role
+     ```
+
+#### B. Start Everything Fresh From Scratch
+```powershell
+cd "c:\Users\hp\OneDrive\Desktop\Dev-Ops Project"
+python scripts/deploy.py --bootstrap-jenkins
+```
+1. Unlock the `.pem` key on Windows & grab the initial Jenkins password:
+   ```powershell
+   icacls ".\bootstrap\keys\cloudops-jenkins.pem" /inheritance:r /grant:r "$($env:USERNAME):(R)"
+   ssh -i ".\bootstrap\keys\cloudops-jenkins.pem" ubuntu@<JENKINS_PUBLIC_IP> "sudo cat /var/lib/jenkins/secrets/initialAdminPassword"
+   ```
+2. Open `http://<JENKINS_PUBLIC_IP>:8080`, install suggested plugins, create `cloudops-pipeline` (`Pipeline script from SCM` -> `Git` -> your repo URL -> branch `*/main` -> `Jenkinsfile`), and click **Build Now**.
+3. Wait ~5–7 minutes for Jenkins to print your live **Web Application URL** and **Nagios4 Dashboard URL**.
+
+### 9. Troubleshooting & AWS Quota Notes
 ```powershell
 # Check all EC2 instances, states, and public IPs in us-east-1
 aws ec2 describe-instances --region us-east-1 --query "Reservations[].Instances[].{Name:Tags[?Key=='Name']|[0].Value,ID:InstanceId,State:State.Name,IP:PublicIpAddress}" --output table
 
-# Clean up read-only .pem key before re-running bootstrap Terraform
-Remove-Item -Force .\bootstrap\keys\cloudops-jenkins.pem -ErrorAction SilentlyContinue
+# Unlock and remove read-only .pem key before re-running bootstrap Terraform
+icacls ".\bootstrap\keys\cloudops-jenkins.pem" /inheritance:e /grant:r "$($env:USERNAME):F"
+attrib -R ".\bootstrap\keys\cloudops-jenkins.pem"
+Remove-Item -Force ".\bootstrap\keys\cloudops-jenkins.pem" -ErrorAction SilentlyContinue
 
 # Clean up a partial or standalone Jenkins bootstrap
 terraform -chdir=bootstrap destroy -auto-approve
 ```
 
-- **AWS `VcpuLimitExceeded` (8 vCPU limit on new accounts):** Each `t3.micro` uses **2 vCPUs**, so 4 running `t3.micro` instances (`web-proxy`, `nagios-server`, `app-server-1`, `app-server-2`) already consume `8 vCPUs`. To run all 5 servers (including Jenkins) simultaneously under an 8-vCPU quota, set `instance_type = "t2.micro"` and `jenkins_instance_type = "t2.micro"` (`1 vCPU` each = **5 vCPUs total**).
-- **`Access is denied` on `cloudops-jenkins.pem`:** Setting the `.pem` file to Read-Only with `icacls` blocks Terraform from overwriting it on a re-run; delete the old `.pem` file first (command above).
+- **AWS `VcpuLimitExceeded` (8 vCPU limit on new accounts):** Each `t3.micro` uses **2 vCPUs**, so 4 running `t3.micro` instances (`web-proxy`, `nagios-server`, `app-server-1`, `app-server-2`) already consume `8 vCPUs`. Default is set to **`t2.micro`** (`1 vCPU` each = **5 vCPUs total** across all 5 servers).
+- **`Access is denied` on `cloudops-jenkins.pem`:** Setting the `.pem` file to Read-Only with `icacls` blocks Terraform from overwriting it on a re-run; `scripts/deploy.py` now clears this automatically, or you can remove the old `.pem` manually with the commands above.
+
 
 
