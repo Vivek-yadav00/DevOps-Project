@@ -87,3 +87,69 @@ This provisions the Jenkins EC2 instance (`t3.micro` with 2 GB swap, IAM EC2 rol
    ```powershell
    python scripts/destroy.py --all
    ```
+
+---
+
+## Complete Command Reference (From Scratch on Windows)
+
+### 1. Install AWS CLI & Connect IAM Account
+```powershell
+# Install AWS CLI on Windows
+winget install Amazon.AWSCLI
+
+# Reopen PowerShell and verify installation
+aws --version
+
+# Connect your IAM User (Access Key ID, Secret Access Key, region: us-east-1, output: json)
+aws configure
+
+# Verify AWS IAM identity
+aws sts get-caller-identity
+```
+
+### 2. Initialize Git & Push to GitHub
+```powershell
+cd "c:\Users\hp\OneDrive\Desktop\Dev-Ops Project"
+
+git init -b main
+git add .
+git commit -m "Initial commit"
+git remote add origin https://github.com/<your-username>/<your-repo>.git
+git push -u origin main
+```
+
+### 3. Launch Jenkins Controller EC2 on AWS
+```powershell
+python scripts/deploy.py --bootstrap-jenkins
+```
+
+### 4. Fix SSH Key Permissions on Windows & Unlock Jenkins
+```powershell
+# Restrict .pem file permissions so Windows OpenSSH accepts the key
+icacls ".\bootstrap\keys\cloudops-jenkins.pem" /inheritance:r /grant:r "$($env:USERNAME):(R)"
+
+# Retrieve the initial Jenkins admin password
+ssh -i ".\bootstrap\keys\cloudops-jenkins.pem" ubuntu@<JENKINS_PUBLIC_IP> "sudo cat /var/lib/jenkins/secrets/initialAdminPassword"
+```
+
+*(If Jenkins stops responding on port `8080`, restart and verify it with:)*
+```powershell
+ssh -i ".\bootstrap\keys\cloudops-jenkins.pem" ubuntu@<JENKINS_PUBLIC_IP> "sudo systemctl restart jenkins; sleep 8; sudo systemctl status jenkins --no-pager -n 15; sudo ss -tlnp | grep 8080"
+```
+
+### 5. Live Failure & Recovery Demo Commands
+```powershell
+# Stop Apache on app-server-1 (Nginx routes to app-server-2; Nagios alerts CRITICAL)
+ssh -i ".\bootstrap\keys\cloudops-jenkins.pem" ubuntu@<JENKINS_PUBLIC_IP> "cd /var/lib/jenkins/workspace/cloudops-pipeline/ansible && sudo ANSIBLE_CONFIG=./ansible.cfg ansible app-server-1 -i inventory.ini -b -m service -a 'name=apache2 state=stopped'"
+
+# Restart Apache on app-server-1 (Load balancing & Nagios return to OK)
+ssh -i ".\bootstrap\keys\cloudops-jenkins.pem" ubuntu@<JENKINS_PUBLIC_IP> "cd /var/lib/jenkins/workspace/cloudops-pipeline/ansible && sudo ANSIBLE_CONFIG=./ansible.cfg ansible app-server-1 -i inventory.ini -b -m service -a 'name=apache2 state=started'"
+```
+
+### 6. Teardown (Destroy All AWS Resources)
+1. In Jenkins (`http://<JENKINS_PUBLIC_IP>:8080`), run **Build with Parameters** -> `ACTION = destroy`.
+2. In PowerShell, remove the Jenkins controller server as well:
+```powershell
+python scripts/destroy.py --all
+```
+
